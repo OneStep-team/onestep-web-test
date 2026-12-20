@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
-import { guardian, message } from '../api'
+import { guardian, fieldErrors, message } from '../api'
 import { emotions, skills, type Summary, type TopicForm } from '../domain'
 import { useUi } from '../stores/ui'
 import Modal from '../components/Modal.vue'
 
 import Status from '../components/Status.vue'
+import FieldError from '../components/FieldError.vue'
 const ui = useUi(),
   items = ref<Summary[]>([]),
   places = ref<{ placeId: number; name: string }[]>([])
@@ -13,6 +14,7 @@ const busy = ref(true),
   saving = ref(false),
   error = ref(''),
   warning = ref(''),
+  errors = ref<Record<string, string>>({}),
   editing = ref(false),
   editable = ref(false),
   confirm = ref(false),
@@ -67,6 +69,7 @@ async function open(key = 0) {
   draft.value = undefined
   id.value = key
   warning.value = ''
+  errors.value = {}
   confirm.value = false
   prompt.value = ''
   editable.value = !key
@@ -99,6 +102,7 @@ async function save(mode: 'draft' | 'delete' | 'save') {
   if (saving.value) return
   saving.value = true
   warning.value = ''
+  errors.value = {}
   try {
     const path = '/topics' + (id.value ? '/' + id.value : '')
     if (mode === 'draft') {
@@ -133,7 +137,8 @@ async function save(mode: 'draft' | 'delete' | 'save') {
     editing.value = false
     await load()
   } catch (e) {
-    warning.value = message(e)
+    errors.value = fieldErrors(e)
+    warning.value = message(e, false)
   } finally {
     saving.value = false
   }
@@ -190,14 +195,14 @@ async function save(mode: 'draft' | 'delete' | 'save') {
       <fieldset :disabled="!editable || saving || confirm">
         <label
           >장소<select v-model="form.placeId" required>
-            <option v-for="p in places" :value="p.placeId" :key="p.placeId">{{ p.name }}</option>
-          </select></label
-        >
+            <option v-for="p in places" :value="p.placeId" :key="p.placeId">{{ p.name }}</option></select
+          ><FieldError :text="errors.placeId"
+        /></label>
         <label
           >감정<select v-model="form.npcEmotion" required>
-            <option v-for="(name, k) in emotions" :key="k" :value="k">{{ name }}</option>
-          </select></label
-        >
+            <option v-for="(name, k) in emotions" :key="k" :value="k">{{ name }}</option></select
+          ><FieldError :text="errors.npcEmotion"
+        /></label>
         <details v-if="editable">
           <summary>AI로 초안 채우기</summary>
           <textarea
@@ -205,27 +210,33 @@ async function save(mode: 'draft' | 'delete' | 'save') {
             aria-label="연습할 상황"
             v-model.trim="prompt"
             placeholder="연습하고 싶은 상황을 적어 주세요"
-          /><button type="button" :disabled="!prompt || !form.placeId" @click="save('draft')">
+          /><FieldError :text="errors.rawGuardianPrompt" /><button
+            type="button"
+            :disabled="!prompt || !form.placeId"
+            @click="save('draft')"
+          >
             초안 만들기
           </button>
         </details>
-        <label>제목<input v-model.trim="form.title" required maxlength="100" /></label
+        <label
+          >제목<input v-model.trim="form.title" required maxlength="100" /><FieldError
+            :text="errors.title" /></label
         ><label
           >목표 기술<select v-model="form.targetSkill" required>
             <option disabled value="">선택</option>
             <option v-if="form.targetSkill && !skills.includes(form.targetSkill)">
               {{ form.targetSkill }}
             </option>
-            <option v-for="s in skills" :key="s">{{ s }}</option>
-          </select></label
-        >
-        <label>상황<textarea v-model="form.situation" /></label
+            <option v-for="s in skills" :key="s">{{ s }}</option></select
+          ><FieldError :text="errors.targetSkill"
+        /></label>
+        <label>상황<textarea v-model="form.situation" /><FieldError :text="errors.situation" /></label
         ><label
           >난이도<select v-model="form.difficulty">
             <option :value="null">선택 안 함</option>
-            <option v-for="n in 3" :value="n" :key="n">{{ n }}</option>
-          </select></label
-        >
+            <option v-for="n in 3" :value="n" :key="n">{{ n }}</option></select
+          ><FieldError :text="errors.difficulty"
+        /></label>
       </fieldset>
       <template v-if="editable"
         ><p class="error" v-if="warning">{{ warning }}</p>

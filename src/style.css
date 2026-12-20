@@ -277,6 +277,9 @@ dialog::backdrop {
 .error {
   color: #a63b2a !important;
 }
+.field.error {
+  font-weight: 600;
+}
 .tiles,
 .columns {
   display: grid;

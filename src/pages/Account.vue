@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { guardian, message } from '../api'
+import { guardian, ApiError, fieldErrors, message } from '../api'
 import type { Member } from '../domain'
 import { useAuth } from '../stores/auth'
 import { useUi } from '../stores/ui'
@@ -9,6 +9,7 @@ import ParentFields from '../components/ParentFields.vue'
 import ChildFields from '../components/ChildFields.vue'
 import Submit from '../components/Submit.vue'
 import Status from '../components/Status.vue'
+import FieldError from '../components/FieldError.vue'
 const router = useRouter(),
   auth = useAuth(),
   ui = useUi()
@@ -23,6 +24,8 @@ const password = ref(''),
   next = ref(''),
   mode = ref('password'),
   consent = ref(false)
+const errors = ref<{ form: string; fields: Record<string, string> }>({ form: '', fields: {} })
+const errorsOf = (form: string) => (errors.value.form === form ? errors.value.fields : {})
 async function load() {
   busy.value = true
   error.value = ''
@@ -51,6 +54,7 @@ async function save(key: string) {
   }
   saving.value = true
   notice.value = ''
+  errors.value = { form: '', fields: {} }
   const { name, region, phone, child } = me.value
   try {
     const path = '/members/me'
@@ -78,8 +82,13 @@ async function save(key: string) {
     verify.value = ''
     ui.notify('변경을 완료했어요.')
   } catch (e) {
-    notice.value = message(e)
-    ui.notify(notice.value)
+    const wrong = e instanceof ApiError && e.code === 'PASSWORD_MISMATCH'
+    const fields = wrong ? { currentPassword: message(e) } : fieldErrors(e)
+    const form = ['parent', 'child'].includes(key) ? key : 'security'
+    errors.value = { form, fields }
+    const text = message(e, !Object.keys(fields).length)
+    if (form === 'security') notice.value = wrong ? '' : text
+    ui.notify(text)
   } finally {
     saving.value = false
     withdrawal.value = false
@@ -91,6 +100,7 @@ function clearFields() {
   consent.value = false
   verify.value = ''
   notice.value = ''
+  errors.value = { form: '', fields: {} }
   withdrawal.value = false
 }
 </script>
@@ -103,11 +113,15 @@ function clearFields() {
         <form class="card" @submit.prevent="save('parent')">
           <h2>보호자 정보</h2>
           <small>{{ me.email }} · 가입일 {{ me.createdAt.slice(0, 10) }}</small
-          ><ParentFields v-model="me" /><Submit :busy="saving || withdrawal">보호자 정보 저장</Submit>
+          ><ParentFields v-model="me" :errors="errorsOf('parent')" /><Submit :busy="saving || withdrawal"
+            >보호자 정보 저장</Submit
+          >
         </form>
         <form class="card" @submit.prevent="save('child')">
           <h2>아이 정보</h2>
-          <ChildFields v-model="me.child" /><Submit :busy="saving || withdrawal">아이 정보 저장</Submit>
+          <ChildFields v-model="me.child" :errors="errorsOf('child')" /><Submit :busy="saving || withdrawal"
+            >아이 정보 저장</Submit
+          >
         </form>
       </div>
       <form class="card security" v-if="!auth.demo" @submit.prevent="save(mode)">
@@ -123,7 +137,8 @@ function clearFields() {
               required
               type="password"
               v-model="password"
-              autocomplete="current-password" /></label
+              autocomplete="current-password" /><FieldError
+              :text="errorsOf('security').currentPassword || errorsOf('security').password" /></label
           ><label v-if="mode === 'withdraw'" class="choice"
             ><input required type="checkbox" v-model="consent" />탈퇴 후 같은 이메일로 재가입할 수 없음을
             확인했습니다.</label
@@ -135,7 +150,8 @@ function clearFields() {
               type="password"
               :pattern="mode === 'pin' ? '[0-9]{4}' : '(?=.*[A-Za-z])(?=.*[0-9]).{8,}'"
               v-model="next"
-              autocomplete="new-password"
+              autocomplete="new-password" /><FieldError
+              :text="errorsOf('security').newPin || errorsOf('security').newPassword"
           /></label>
           <label v-if="mode !== 'withdraw'"
             >{{ mode === 'pin' ? '새 PIN 확인' : '새 비밀번호 확인'
