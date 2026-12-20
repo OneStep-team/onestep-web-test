@@ -4,9 +4,9 @@ import { createWorld } from './game/World'
 import { useGame } from './stores/game'
 import { names } from './game/Models'
 
-const emit = defineEmits(['markers', 'reload'])
+const emit = defineEmits(['markers', 'reload', 'available'])
 const props = defineProps<{ paused: boolean }>()
-let markerTimer = 0
+
 const game = useGame()
 const canvas = ref<HTMLCanvasElement>()
 const stick = ref<HTMLElement>()
@@ -16,7 +16,17 @@ const walking = ref(true)
 let world: ReturnType<typeof createWorld> | undefined
 
 const query = new URLSearchParams(location.search)
-const motion = ref(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+function syncMotion() {
+  world?.setMotion(ready.value && !props.paused && !motion.matches)
+}
+function fail() {
+  ready.value = false
+  failed.value = true
+  emit('available', false)
+  world?.dispose()
+  world = undefined
+}
 function resetView() {
   world?.reset()
 }
@@ -33,12 +43,15 @@ function switchView() {
 
 watch(
   () => props.paused,
-  (paused) => world?.pauseInput(paused),
+  (paused) => {
+    world?.pauseInput(paused)
+    syncMotion()
+  },
 )
 onMounted(async () => {
   try {
     world = createWorld(canvas.value!, stick.value!, () => {}, 'compact', 'compact', true, undefined)
-    world.setMotion(motion.value)
+    motion.addEventListener('change', syncMotion)
     const loaded = await world.ready
     if (!world) return
     if (loaded.length !== names.length || !world.hasWater(true)) {
@@ -48,18 +61,17 @@ onMounted(async () => {
     if (query.get('view') === 'overview') switchView()
     world.pauseInput(props.paused)
     ready.value = true
-    markerTimer = window.setInterval(() => {
-      if (!props.paused) emit('markers', world?.markers() || [])
-    }, 120)
+    emit('available', true)
+    syncMotion()
+    world.onProjectionChange(() => emit('markers', world?.markers() || []))
     window.addEventListener('keydown', shortcut)
   } catch (error) {
-    console.error(error)
-    failed.value = true
+    if (canvas.value) fail()
   }
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', shortcut)
-  clearInterval(markerTimer)
+  motion.removeEventListener('change', syncMotion)
   if (world && game.session) game.position = world.snapshot()
   world?.dispose()
   world = undefined
@@ -68,8 +80,13 @@ onUnmounted(() => {
 
 <template>
   <main>
-    <canvas ref="canvas" aria-label="한걸음 마을 · 드래그로 시점 회전"></canvas>
-    <div v-show="walking && ready" ref="stick" class="stick" aria-label="이동 조이스틱">
+    <canvas
+      @webglcontextlost.prevent="fail"
+      @touchstart.prevent
+      ref="canvas"
+      aria-label="한걸음 마을 · 드래그로 시점 회전"
+    ></canvas>
+    <div v-show="walking && ready" @touchstart.prevent ref="stick" class="stick" aria-label="이동 조이스틱">
       <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
         <path d="M45 13l5-5 5 5 M45 87l5 5 5-5 M13 45l-5 5 5 5 M87 45l5 5-5 5" />
       </svg>
@@ -276,5 +293,33 @@ section {
   place-items: center;
   background: inherit;
   padding: 20px;
+}
+
+@media (max-width: 480px) {
+  .view {
+    right: max(10px, var(--edge-r));
+  }
+  .view button {
+    font-size: 14px;
+    padding-inline: 12px;
+    gap: 5px;
+  }
+}
+@media (max-height: 500px) {
+  .stick {
+    width: clamp(86px, 26dvh, 116px);
+    bottom: max(12px, var(--edge-b));
+  }
+  .view {
+    top: max(10px, var(--edge-t));
+  }
+}
+@media (max-width: 960px) {
+  .guide {
+    display: none;
+  }
+}
+.loading {
+  padding-inline: max(16px, var(--edge-l)) max(16px, var(--edge-r));
 }
 </style>

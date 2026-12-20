@@ -484,3 +484,171 @@ dialog::backdrop {
     transition: none !important;
   }
 }
+
+/* Preserve usable space with display cutouts, larger text and short windows. */
+:root {
+  --edge-l: env(safe-area-inset-left, 0px);
+  --edge-r: env(safe-area-inset-right, 0px);
+  --edge-t: env(safe-area-inset-top, 0px);
+  --edge-b: env(safe-area-inset-bottom, 0px);
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+.center {
+  grid-template-columns: minmax(0, 1fr);
+  padding: max(22px, var(--edge-t)) max(16px, var(--edge-r)) max(22px, var(--edge-b)) max(16px, var(--edge-l));
+}
+.panel,
+form,
+form label,
+dialog fieldset,
+.row > * {
+  min-width: 0;
+}
+dialog {
+  max-height: calc(100dvh - max(18px, var(--edge-t)) - max(18px, var(--edge-b)));
+  max-width: calc(100vw - max(12px, var(--edge-l)) - max(12px, var(--edge-r)));
+}
+dialog .icon {
+  min-width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+dialog > .row:first-child {
+  position: sticky;
+  top: calc(-1 * clamp(20px, 4vw, 40px));
+  background: #fffef9;
+  z-index: 1;
+  padding-block: 6px;
+}
+dialog :is(input, select, textarea, button) {
+  scroll-margin-block: 80px 18px;
+}
+.toast {
+  bottom: max(20px, var(--edge-b));
+  width: max-content;
+  max-width: 90vw;
+  text-align: center;
+}
+.demo {
+  top: max(4px, var(--edge-t));
+}
+#app:focus {
+  outline: none;
+}
+@media (pointer: coarse) {
+  button,
+  .choice,
+  .dashboard nav a {
+    min-height: 44px;
+  }
+  .secret button {
+    width: 44px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+  .family .tools :is(select, input) {
+    font-size: 16px;
+  }
+}
+@media (max-width: 800px) {
+  .login {
+    padding: max(12px, var(--edge-t)) max(12px, var(--edge-r)) max(12px, var(--edge-b))
+      max(12px, var(--edge-l));
+  }
+  .formside {
+    grid-template-columns: minmax(0, 410px);
+  }
+  .formside > div {
+    width: 100%;
+  }
+  .scene {
+    min-height: clamp(130px, 25dvh, 240px);
+    padding: 18px;
+  }
+  .scene > div {
+    margin-top: clamp(12px, 3dvh, 36px);
+  }
+  .scene h1 {
+    font-size: clamp(24px, 6vw, 32px);
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .login {
+    grid-template-columns: 42% 58%;
+    display: grid;
+    padding: var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l);
+  }
+  .scene {
+    margin: 12px;
+    padding: 14px;
+    background:
+      linear-gradient(#cfe7fa99, #fff0),
+      url(/village.jpg) center/cover;
+  }
+  .scene:after,
+  .scene .eyebrow,
+  .scene p {
+    display: none;
+  }
+  .scene h1 {
+    font-size: clamp(19px, 3.8vw, 30px);
+    margin: 0;
+  }
+  .formside {
+    padding: 16px;
+  }
+  .formside > div {
+    width: 100%;
+  }
+  .formside p {
+    margin: 4px 0 10px;
+  }
+  .formside h2 {
+    font-size: 22px;
+  }
+  .formside form {
+    gap: 8px;
+  }
+  .formside .signup {
+    margin: 10px 0;
+  }
+  .profiles h1 {
+    margin: 12px 0;
+  }
+  .profiles .tiles button {
+    padding: 10px;
+  }
+  .tiles strong {
+    font-size: 36px;
+  }
+  .center {
+    padding-block: max(10px, var(--edge-t)) max(10px, var(--edge-b));
+  }
+}
+@media (max-width: 375px) {
+  .panel {
+    padding: 16px;
+  }
+  .profiles .tiles {
+    gap: 9px;
+  }
+  .profiles .tiles button {
+    font-size: 17px;
+  }
+  .profiles .brand {
+    font-size: 20px;
+  }
+  .conversation .row {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}

@@ -10,7 +10,11 @@
     "predev": "node scripts/wasm.mjs",
     "prebuild": "node scripts/wasm.mjs",
     "test:demo": "node scripts/demo.mjs",
-    "test:local": "node scripts/integration.mjs"
+    "test:local": "node scripts/integration.mjs",
+    "test:touch": "node scripts/touch.mjs",
+    "test:perf": "node scripts/performance.mjs",
+    "test:qa": "npm run test:demo && npm run test:touch && npm run test:perf && npm run test:errors",
+    "test:errors": "node scripts/errors.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^0.10.18",

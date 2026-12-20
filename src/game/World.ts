@@ -29,7 +29,7 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
 
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 250)
   const controls = new OrbitControls(camera, canvas)
-  let walking = true
+  let walking = true, inputActive=true
   controls.enabled = false
   const walk = createWalk(canvas, stick, render, collision)
   map.add(walk.player)
@@ -68,7 +68,13 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
 
   let visibility: ReturnType<typeof createVisibility> | undefined
   const sight = { value: 0 }
+  // The loading panel covers the scene until all local models are bound.
+  let disposed=false
+  let prepared = false
+  let projecting = false
+  let onProjection: (() => void) | undefined
   function paint(view: THREE.Camera) {
+    if (!prepared || disposed) return
     sight.value = walking ? walk.sightDistance.value : 0
     if (visibility && optimize && !renderer.shadowMap.needsUpdate) {
       visibility.draw(view, () => renderer.render(scene, view))
@@ -80,6 +86,11 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
   }
   let lastDraw=0
   function render() {
+    if (!prepared || disposed) return
+    if (onProjection && !projecting) {
+      projecting = true
+      queueMicrotask(() => { projecting=false; if (!disposed) onProjection?.() })
+    }
     lastDraw=performance.now()
     scene.fog=walking ? haze : null
     if (walking) {
@@ -143,8 +154,11 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
     camera.zoom = THREE.MathUtils.clamp(relativeZoom * fittedZoom(), controls.minZoom, controls.maxZoom)
     camera.updateProjectionMatrix()
     walk.resize(w, h)
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    renderer.setSize(w, h, false)
+    // Keep up to 2x on phones. Bound high-DPI landscape fill cost without going below 1x.
+    const ratio=Math.min(window.devicePixelRatio,2,Math.max(1,Math.sqrt(2560000/(w*h))))
+    if (canvas.width!==Math.floor(w*ratio) || canvas.height!==Math.floor(h*ratio)) {
+      renderer.setDrawingBufferSize(w,h,ratio)
+    }
     render()
   }
   const environment=createEnvironment(map,surfaces.get('river')!.material,()=>{
@@ -165,7 +179,7 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
   canvas.addEventListener('pointermove', move)
   canvas.addEventListener('pointerleave', leave)
 
-  let disposed=false
+
   let loaded=new Map<Model,THREE.Object3D>()
   let alternatives=new Map<Model,THREE.Object3D>()
   let compressedProps=false
@@ -214,6 +228,7 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
       environment.bind(other)
       other.forEach(root=>softenColors(root,sight))
     }else other?.forEach(disposeMesh)
+    prepared=true
     setModels(true)
     if (optimize || measure) visibility = createVisibility(loaded.values())
     if (optimize && measure) render()
@@ -221,9 +236,12 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
   })
 
   return {
+    onProjectionChange(fn:()=>void){ onProjection=fn; fn() },
     pauseInput(paused:boolean) {
       controls.enabled = !walking && !paused
-      walk.enable(walking && !paused)
+      if (walking && paused) walk.enable(false)
+      else if (walking && !paused && !inputActive) walk.enable(true)
+      inputActive = !paused
     },
     snapshot:walk.snapshot,resume:walk.resume,
     markers() {
@@ -290,6 +308,7 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
     },
     dispose() {
       disposed=true
+      onProjection=undefined
       environment.dispose()
       disposeSurfaces()
       contacts.dispose()

@@ -18,6 +18,7 @@ const selected = ref<Place>(),
   starting = ref(false),
   failure = ref(''),
   version = ref(0)
+const available = ref(false)
 const markers = ref<{ x: number; y: number; near: boolean; code: string }[]>([])
 const friends = computed(() =>
   game.places.map((p) => ({ p, mark: markers.value.find((m) => m.code === p.code) })),
@@ -87,7 +88,13 @@ async function start(topicId: number) {
 </script>
 <template>
   <div class="town" :class="game.weather?.weatherType">
-    <Service :key="version" @markers="markers = $event" @reload="version++" :paused="!!selected || pin" />
+    <Service
+      @available="available = $event"
+      :key="version"
+      @markers="markers = $event"
+      @reload="version++"
+      :paused="!!selected || pin"
+    />
     <div class="villagebar">
       <button @click="pin = true">보호자</button
       ><small v-if="game.weather"
@@ -95,33 +102,34 @@ async function start(topicId: number) {
         {{ game.weather.temperature == null ? '' : game.weather.temperature + '°' }}</small
       >
     </div>
-    <template v-for="{ p, mark } in friends" :key="p.placeId">
-      <button
-        v-if="mark"
-        class="marker"
-        :class="{ near: mark.near }"
-        :style="{ left: mark.x + '%', top: mark.y + '%' }"
-        @click="open(p)"
+    <template v-if="available"
+      ><template v-for="{ p, mark } in friends" :key="p.placeId">
+        <button
+          v-if="mark"
+          class="marker"
+          :class="{ near: mark.near }"
+          :style="{ left: mark.x + '%', top: mark.y + '%' }"
+          @click="open(p)"
+        >
+          <span class="portrait" :class="{ bread: p.code === 'BAKERY' }" aria-hidden="true">{{
+            p.code === 'BAKERY' ? '🍞' : '🛝'
+          }}</span>
+          {{ p.npc.name }}
+          {{ mark.near ? '· 말 걸기' : '' }}
+        </button></template
       >
-        <span class="portrait" :class="{ bread: p.code === 'BAKERY' }" aria-hidden="true">{{
-          p.code === 'BAKERY' ? '🍞' : '🛝'
-        }}</span>
-        {{ p.npc.name }}
-        {{ mark.near ? '· 말 걸기' : '' }}
-      </button></template
-    >
-    <div class="friends" aria-label="친구 바로 만나기">
-      <button v-if="error" @click="load">{{ error }} · 다시 시도</button
-      ><span v-else-if="loading">친구를 찾고 있어요…</span
-      ><span v-else-if="!game.places.length">지금은 만날 친구가 없어요.</span>
-      <button v-for="p in game.places" :key="p.placeId" @click="open(p)">
-        <span class="portrait" :class="{ bread: p.code === 'BAKERY' }" aria-hidden="true">{{
-          p.code === 'BAKERY' ? '🍞' : '🛝'
-        }}</span><span>{{ p.name }} · {{ p.npc.name }}</span
-        ><span aria-hidden="true">›</span>
-      </button>
-    </div>
-    <Pin v-if="pin" @close="pin = false" />
+      <div class="friends" aria-label="친구 바로 만나기">
+        <button v-if="error" @click="load">{{ error }} · 다시 시도</button
+        ><span v-else-if="loading">친구를 찾고 있어요…</span
+        ><span v-else-if="!game.places.length">지금은 만날 친구가 없어요.</span>
+        <button v-for="p in game.places" :key="p.placeId" @click="open(p)">
+          <span class="portrait" :class="{ bread: p.code === 'BAKERY' }" aria-hidden="true">{{
+            p.code === 'BAKERY' ? '🍞' : '🛝'
+          }}</span><span>{{ p.name }} · {{ p.npc.name }}</span
+          ><span aria-hidden="true">›</span>
+        </button>
+      </div> </template
+    ><Pin v-if="pin" @close="pin = false" />
     <Modal
       v-if="selected"
       :title="selected.name + ' · ' + selected.npc.name"
@@ -305,6 +313,54 @@ async function start(topicId: number) {
   }
   .friends button span:nth-child(2) {
     white-space: normal;
+  }
+}
+
+.villagebar {
+  left: max(3vw, var(--edge-l));
+  z-index: 1;
+}
+.friends {
+  right: max(3vw, var(--edge-r));
+  bottom: max(4dvh, calc(10px + var(--edge-b)));
+}
+.marker {
+  max-width: 45vw;
+  white-space: normal;
+}
+@media (max-width: 550px) {
+  .marker {
+    max-width: 36vw;
+    font-size: 13px;
+  }
+  .villagebar {
+    left: max(8px, var(--edge-l));
+  }
+  .friends {
+    max-width: 52vw;
+  }
+}
+@media (max-width: 360px) {
+  .villagebar small {
+    max-width: 75px;
+    white-space: normal;
+  }
+  .friends .portrait {
+    display: none;
+  }
+}
+@media (max-height: 500px) {
+  .villagebar {
+    top: max(10px, var(--edge-t));
+  }
+  .friends button {
+    min-height: 44px;
+    font-size: 13px;
+    padding-block: 3px;
+  }
+  .friends .portrait {
+    width: 30px;
+    height: 30px;
   }
 }
 </style>
