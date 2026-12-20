@@ -31,7 +31,17 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
   const controls = new OrbitControls(camera, canvas)
   let walking = true, inputActive=true
   controls.enabled = false
-  const walk = createWalk(canvas, stick, render, collision)
+  let loaded=new Map<Model,THREE.Object3D>()
+  // Keep the walking camera outside the houses instead of showing their insides.
+  const cameraRay = new THREE.Raycaster()
+  function cameraReach(from:THREE.Vector3,way:THREE.Vector3,far:number) {
+    const houses=(['cottage','bakery','town_hall'] as const).flatMap(name=>loaded.get(name)??[])
+    cameraRay.set(from,way)
+    cameraRay.far=far+.4
+    const hit=cameraRay.intersectObjects(houses,true)[0]
+    return hit ? Math.max(1.3,hit.distance-.4) : far
+  }
+  const walk = createWalk(canvas, stick, render, collision, cameraReach)
   map.add(walk.player)
   // Project the player's exclusion area onto the plan only when requested.
   let mask: THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial> | undefined
@@ -67,7 +77,6 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
   let inside = false
 
   let visibility: ReturnType<typeof createVisibility> | undefined
-  const sight = { value: 0 }
   // The loading panel covers the scene until all local models are bound.
   let disposed=false
   let prepared = false
@@ -75,7 +84,6 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
   let onProjection: (() => void) | undefined
   function paint(view: THREE.Camera) {
     if (!prepared || disposed) return
-    sight.value = walking ? walk.sightDistance.value : 0
     if (visibility && optimize && !renderer.shadowMap.needsUpdate) {
       visibility.draw(view, () => renderer.render(scene, view))
     } else {
@@ -166,10 +174,7 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
     if(performance.now()-lastDraw>18) paint(walking?walk.camera:camera)
   })
   softenColors(terrain)
-  // Ground, paths and the plaza must stay opaque beneath the player.
-  const obstacles = new Set<THREE.Object3D>(fallback.values())
-  obstacles.add(surfaces.get('cliff')!)
-  for (const child of village.children) softenColors(child, obstacles.has(child) ? sight : undefined)
+  for (const child of village.children) softenColors(child)
   softenColors(walk.player)
   walk.enable(true)
   resize()
@@ -180,7 +185,6 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
   canvas.addEventListener('pointerleave', leave)
 
 
-  let loaded=new Map<Model,THREE.Object3D>()
   let alternatives=new Map<Model,THREE.Object3D>()
   let compressedProps=false
   function setModels(enabled:boolean) {
@@ -222,11 +226,11 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
     if(initial.complete)versions.set(waterMode==='compact',initial)
     if(alternate?.complete)versions.set(true,alternate)
     initial.activate()
-    loaded.forEach(root=>softenColors(root,sight))
+    loaded.forEach(root=>softenColors(root))
     if(other && props.every(name=>other.has(name)&&loaded.has(name))){
       alternatives=other
       environment.bind(other)
-      other.forEach(root=>softenColors(root,sight))
+      other.forEach(root=>softenColors(root))
     }else other?.forEach(disposeMesh)
     prepared=true
     setModels(true)

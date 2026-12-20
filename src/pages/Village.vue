@@ -273,8 +273,12 @@ async function start(topicId: number) {
   background: #365d3c;
   color: white;
 }
+.marker {
+  transition: opacity 0.25s;
+}
 .marker.covered:not(.near) {
-  opacity: 0.55;
+  opacity: 0;
+  visibility: hidden;
 }
 .marker:after {
   content: '';

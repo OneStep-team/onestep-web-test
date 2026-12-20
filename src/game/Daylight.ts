@@ -34,7 +34,7 @@ export function villageLight(scene:T.Scene,renderer:T.WebGLRenderer){
 }
 
 // Grade lit surfaces in linear light. Keep the overlay, collision mask and grid untouched.
-export function softenColors(root:T.Object3D, sight?: {value:number}){
+export function softenColors(root:T.Object3D){
   const seen=new Set<T.MeshStandardMaterial>()
   root.traverse(object=>{
     if(!(object instanceof T.Mesh))return
@@ -43,24 +43,9 @@ export function softenColors(root:T.Object3D, sight?: {value:number}){
     seen.add(material)
     const compile=material.onBeforeCompile
     const key=material.customProgramCacheKey()
-    material.customProgramCacheKey=()=>key+'-daylight'+(sight?'-sight':'')
+    material.customProgramCacheKey=()=>key+'-daylight'
     material.onBeforeCompile=function(shader,renderer){
       compile.call(this,shader,renderer)
-      if(sight){
-        shader.uniforms.uSight=sight
-        // Open a soft, dithered window only in foreground fragments covering
-        // the player. Depth and shadows elsewhere stay unchanged.
-        shader.fragmentShader='uniform float uSight;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
-          #include <clipping_planes_fragment>
-          if (uSight > 0. && vViewPosition.z < uSight - .38) {
-            vec2 p = vViewPosition.xy * uSight / max(.05, vViewPosition.z);
-            p.y -= .30;
-            float edge = length(p / vec2(.94, 1.10));
-            float noise = fract(52.982 * fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-            if (edge < .76 + noise * .32) discard;
-          }
-        `)
-      }
       shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>',`
         vec3 lit=gl_FragColor.rgb;
         float luminance=dot(lit,vec3(.2126,.7152,.0722));

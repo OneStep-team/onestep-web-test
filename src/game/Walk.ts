@@ -7,7 +7,7 @@ import { surface } from './Village'
 const clamp = THREE.MathUtils.clamp
 
 export function createWalk(canvas: HTMLCanvasElement, stick: HTMLElement, draw: () => void,
-  collision: Collision) {
+  collision: Collision, reach: (from: THREE.Vector3, way: THREE.Vector3, far: number) => number) {
   const camera = new THREE.PerspectiveCamera(55, 1, .05, 120)
   const player = new THREE.Group()
   player.scale.setScalar(unit)
@@ -48,22 +48,23 @@ export function createWalk(canvas: HTMLCanvasElement, stick: HTMLElement, draw: 
   const pointers = new Map<number, THREE.Vector2>()
   let stickId: number | null = null
   let frame = 0, last = 0
+  const way = new THREE.Vector3()
+  let shown = distance
   // Only explicit pinch/wheel input changes the orbit radius.
-  const sightDistance = { value: distance }
   function updateCamera() {
     target.copy(player.position).multiplyScalar(metresPerUnit)
     target.y += 1.07
-    const horizontal = distance * Math.cos(pitch)
-    camera.position.set(horizontal * Math.sin(yaw), distance * Math.sin(pitch),
-      horizontal * Math.cos(yaw)).add(target)
-    sightDistance.value = distance
+    way.set(Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw))
+    // Pull in at once when a building is behind the player, then ease back out.
+    shown = Math.min(distance, reach(target, way, distance), shown + .12)
+    camera.position.copy(way).multiplyScalar(shown).add(target)
     camera.lookAt(target)
     draw()
   }
   function reset() {
     yaw = startYaw
     pitch = .31
-    distance = 5.4
+    distance = shown = 5.4
     updateCamera()
   }
   function tick(now: number) {
@@ -145,6 +146,7 @@ export function createWalk(canvas: HTMLCanvasElement, stick: HTMLElement, draw: 
       const other = [...pointers.values()].find(p => p !== prev)!
       distance = clamp(distance * Math.max(10, prev.distanceTo(other)) /
         Math.max(10, next.distanceTo(other)), 2.4, 9)
+      shown = distance
     } else {
       yaw -= (next.x - prev.x) * .007
       pitch = clamp(pitch + (next.y - prev.y) * .005, .12, 1.25)
@@ -156,6 +158,7 @@ export function createWalk(canvas: HTMLCanvasElement, stick: HTMLElement, draw: 
     if (!active) return
     e.preventDefault()
     distance = clamp(distance + e.deltaY * .004, 2.4, 9)
+    shown = distance
     updateCamera()
   }, { ...options, passive: false })
   window.addEventListener('keydown', e => {
@@ -172,10 +175,10 @@ export function createWalk(canvas: HTMLCanvasElement, stick: HTMLElement, draw: 
     snapshot:()=>({x:player.position.x,z:player.position.z,yaw,pitch,distance}),
     resume(value:{x:number;z:number;yaw:number;pitch:number;distance:number}){
       player.position.set(value.x,surface(value.x,value.z),value.z)
-      yaw=value.yaw;pitch=value.pitch;distance=value.distance
+      yaw=value.yaw;pitch=value.pitch;distance=shown=value.distance
       updateCamera()
     },
-    camera, player, reset, sightDistance,
+    camera, player, reset,
     resize(width: number, height: number) {
       const aspect = width / height
       // Keep the horizon and the path ahead visible without changing orbit distance.
