@@ -209,21 +209,19 @@ async function run() {
   const list = await check(await places)
   console.log(
     'places',
-    list.map((x) => [x.code, x.topics.length]),
+    list.map((x) => x.code),
   )
   await exact('마을 전경').waitFor({ timeout: 55000 })
   console.log('VILLAGE OK')
   if (mode === 'village') return
   const index = list.findIndex(
-    (x) => x.topics.length && x.code === (mode === 'silence' || smile ? 'BAKERY' : 'PLAYGROUND'),
+    (x) => x.code === (mode === 'silence' || smile ? 'BAKERY' : 'PLAYGROUND'),
   )
-  assert(index >= 0, 'no topics')
+  assert(index >= 0, 'no place')
   await loc('.friends button').nth(index).click()
   const created = resp('/game/sessions')
-  const topic = smile ? list[index].topics.findIndex((t) => t.npcEmotion === 'HAPPY') : 0
-  assert(topic >= 0)
-  await loc('dialog .listitem').nth(topic).click()
   const session = await check(await created)
+  assert(!smile || session.topicEmotion === 'HAPPY', 'smile mode needs a HAPPY topic')
   const base = '/game/sessions/' + session.sessionId
   let turn = session.turn
   for (let i = 1; i <= 3; i++) {

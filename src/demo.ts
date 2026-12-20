@@ -48,7 +48,6 @@ export function respond(url: string, method: string, data: unknown) {
     choiceIndex: number
     turnNo: number
     choice: string
-    topicId: number
   }
   if (url === '/profiles')
     return { guardian: { name: '보호자' }, children: [{ childId: 1, nickname: '하늘' }] }
@@ -56,13 +55,12 @@ export function respond(url: string, method: string, data: unknown) {
     if (body.pin !== '1234') throw new ApiError('체험용 PIN은 1234예요.')
     return { role: 'GUARDIAN', accessToken: 'demo-parent' }
   }
-  if (url === '/game/places')
-    return places.map((p) => ({ ...p, topics: topics.filter((t) => t.placeId === p.placeId) }))
+  if (url === '/game/places') return places
   if (url === '/game/weather')
     return { weatherType: 'SUNNY', temperature: 22, regionName: null, isDefault: false }
   if (url === '/game/sessions') {
     place = body.placeId
-    const t = topics.find((t) => t.topicId === body.topicId)!
+    const t = topics.find((t) => t.isDefault && t.placeId === body.placeId)!
     return {
       sessionId: 1,
       turn: turn(1),

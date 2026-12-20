@@ -55,7 +55,7 @@ onMounted(() => {
   if (!auth.demo) {
     void preload().catch(() => {})
     trackLetter(session.sessionId)
-    api<AudioClip[]>('/game/coaching-pack')
+    api<AudioClip[]>(base + '/coaching-pack', 'GET', undefined, 'member', 35000)
       .then((list) => (clips = list))
       .catch(() => {})
   }

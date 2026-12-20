@@ -82,7 +82,7 @@ async function answer(c: Choice) {
   const base = '/game/sessions/' + s.sessionId
   try {
     if (c.closingChoice) {
-      const end = await api<Closing>(base + '/closing', 'POST', { choice: c.closingChoice })
+      const end = await api<Closing>(base + '/closing', 'POST', { choice: c.closingChoice }, 'member', 35000)
       if (!alive) return
       if (c.closingChoice === 'QUIT') {
         ended.value = true

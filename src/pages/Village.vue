@@ -6,7 +6,7 @@ import { api, message } from '../api'
 import { closeLeftLetter } from '../session'
 import { useGame } from '../stores/game'
 import { useAuth } from '../stores/auth'
-import { weatherNames, emotions, type Session, type Place, type Weather } from '../domain'
+import { weatherNames, type Session, type Place, type Weather } from '../domain'
 import Modal from '../components/Modal.vue'
 import Pin from '../components/Pin.vue'
 const router = useRouter(),
@@ -66,10 +66,11 @@ function greet(event: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', greet))
 onUnmounted(() => window.removeEventListener('keydown', greet))
 function open(p: Place) {
+  if (starting.value) return
   selected.value = p
-  failure.value = ''
+  void start()
 }
-async function start(topicId: number) {
+async function start() {
   if (!selected.value || starting.value) return
   starting.value = true
   failure.value = ''
@@ -77,7 +78,6 @@ async function start(topicId: number) {
     const data = await api<Session>('/game/sessions', 'POST', {
       childId: auth.childId,
       placeId: selected.value.placeId,
-      topicId,
     })
     if (!alive) return
     game.npc = selected.value.npc.name
@@ -143,22 +143,11 @@ async function start(topicId: number) {
       :title="selected.name + ' · ' + selected.npc.name"
       @close="!starting && (selected = undefined)"
     >
-      <p v-if="selected.topics.length">어떤 이야기를 나눠 볼까요?</p>
-      <p v-if="!selected.topics.length">
-        아직 나눌 이야기가 없어요. 보호자 공간에서 연습 주제를 추가해 주세요.
-      </p>
       <p role="status" v-if="starting">친구가 이야기를 준비하고 있어요…</p>
-      <p class="error" v-if="failure">{{ failure }}</p>
-      <button
-        class="listitem"
-        v-for="t in selected.topics"
-        :key="t.topicId"
-        :disabled="starting"
-        @click="start(t.topicId)"
+      <template v-if="failure"
+        ><p class="error" role="alert">{{ failure }}</p>
+        <button class="primary" @click="start">다시 시도</button></template
       >
-        <span class="mood">{{ emotions[t.npcEmotion].split(' ')[0] }}</span><span>{{ t.title }}</span
-        ><small>{{ t.isDefault ? '추천' : '우리 가족' }}</small>
-      </button>
     </Modal>
   </div>
 </template>
@@ -306,9 +295,6 @@ async function start(topicId: number) {
   border-radius: 12px;
   padding: 4px 8px;
   font-size: 12px;
-}
-.mood {
-  font-size: 26px;
 }
 @media (max-width: 480px) {
   .friends button {

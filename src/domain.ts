@@ -44,7 +44,6 @@ export interface Place {
   code: string
   name: string
   npc: { name: string; modelKey: string }
-  topics: Topic[]
 }
 export interface Weather {
   weatherType: keyof typeof weatherNames

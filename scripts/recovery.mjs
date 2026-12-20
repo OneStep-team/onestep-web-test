@@ -91,12 +91,11 @@ async function open(first = {}) {
           code: 'PLAYGROUND',
           name: '놀이터',
           npc: { name: '민수', modelKey: 'npc_minsu' },
-          topics: [{ topicId: 1, title: '그네를 높이 탄 날', npcEmotion: 'HAPPY', isDefault: true }],
         },
-        { placeId: 2, code: 'BAKERY', name: '빵집', npc: { name: '지유', modelKey: 'npc_jiyu' }, topics: [] },
-        { placeId: 3, code: 'PARK', name: '공원', npc: null, topics: [] },
+        { placeId: 2, code: 'BAKERY', name: '빵집', npc: { name: '지유', modelKey: 'npc_jiyu' } },
+        { placeId: 3, code: 'PARK', name: '공원', npc: null },
       ])
-    if (path === '/game/coaching-pack')
+    if (path === '/s/coaching-pack')
       return send([
         {
           kind: 'EXPRESSION_COACHING',
@@ -105,7 +104,8 @@ async function open(first = {}) {
           mimeType: 'audio/mpeg',
         },
       ])
-    if (path === '/game/sessions')
+    if (path === '/game/sessions') {
+      assert.deepEqual(req.postDataJSON(), { childId: 1, placeId: 1 })
       return send(
         {
           sessionId: 7,
@@ -118,6 +118,7 @@ async function open(first = {}) {
         },
         201,
       )
+    }
     if (path === '/s')
       return send({
         sessionId: 7,
@@ -197,7 +198,6 @@ async function village(t) {
 }
 async function talk(t) {
   await t.text('놀이터 · 민수').click()
-  await t.p.locator('dialog .listitem').first().click()
   await t.text(t.s.turn + ' / 4').waitFor()
 }
 async function letter(first) {
@@ -252,15 +252,22 @@ try {
   }
   {
     const t = await open({
-      fail: { '/game/weather': ['down'], '/s/answers': ['lost'], '/s/closing': ['lost'] },
+      fail: {
+        '/game/weather': ['down'],
+        '/game/sessions': [503, 503],
+        '/s/answers': ['lost'],
+        '/s/closing': ['lost'],
+      },
     })
     await village(t)
     await t.text('☀️ 맑은 마을').waitFor()
     assert.equal(await t.p.locator('.friends button').count(), 2, 'NPC 없는 장소는 제외')
-    await t.text('빵집 · 지유').click()
-    await t.p.getByText('아직 나눌 이야기가 없어요.', { exact: false }).waitFor()
+    await t.text('놀이터 · 민수').click()
+    await t.p.locator('dialog [role=alert]').waitFor()
     await t.p.getByLabel('닫기').click()
-    await talk(t)
+    await t.text('놀이터 · 민수').click()
+    await t.text('다시 시도').click()
+    await t.text('1 / 4').waitFor()
     await t.choose('신났겠다')
     await t.text('2 / 4').waitFor()
     await t.choose('슬펐겠다')

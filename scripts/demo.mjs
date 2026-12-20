@@ -131,7 +131,6 @@ try {
   await wait('마을 전경')
   await click('놀이터 · 민수')
   await responsive('choose')
-  await p.locator('dialog .listitem').first().click()
   await wait('민수')
   await responsive(new URL(p.url()).pathname)
   await click('← 마을로')

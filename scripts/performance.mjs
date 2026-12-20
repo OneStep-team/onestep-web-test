@@ -34,7 +34,7 @@ try {
     return (await frames()) - before
   }
   const active = await sample()
-  await p.locator('.friends button').first().click()
+  await p.locator('.villagebar button').click()
   await p.locator('dialog').waitFor()
   const modal = await sample()
   await p.getByLabel('닫기').click()

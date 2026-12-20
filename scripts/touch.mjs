@@ -51,7 +51,7 @@ try {
   await stick.waitFor({ state: 'hidden' })
   await exact('걷기').tap()
   await stick.waitFor()
-  await p.locator('.friends button').first().tap()
+  await p.locator('.villagebar button').tap()
   await p.locator('dialog').waitFor()
   await p.keyboard.press('Escape')
   await p.locator('dialog').waitFor({ state: 'hidden' })
