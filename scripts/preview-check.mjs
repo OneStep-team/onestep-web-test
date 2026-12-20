@@ -21,6 +21,7 @@ try {
   await page.getByText('회원가입', { exact: true }).waitFor()
   assert.equal(await page.locator('button.preview').count(), 0)
   await page.getByText('회원가입', { exact: true }).click()
+  await page.waitForURL('**/signup')
   await page.reload()
   await page.getByText('보호자 정보', { exact: true }).waitFor()
   assert.deepEqual(heavy, [])

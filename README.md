@@ -33,6 +33,7 @@ npm run dev
 
 - Spring에서 프론트 출처를 CORS에 허용하세요. AI 판정은 Spring을 거칩니다.
 - [onestep-ai](https://github.com/OneStep-team/onestep-ai)에서 가져온 MediaPipe 모듈은 브라우저에서 실행합니다. WASM은 실행·빌드 전에 복사하고 얼굴 모델은 외부에서 내려받습니다. 카메라 사용에는 localhost 또는 HTTPS와 권한이 필요합니다.
+- 세션 조회(`GET /game/sessions/{id}`), `commLevel`, `correctChoiceIndex`를 주는 onestep-server PR #83 이후 버전이 필요합니다.
 - 영상편지 요청은 JSON 측정값과 WebM 음성으로 구성합니다. 무응답에는 음성을 제외합니다. 실제 기기에서 전송 내용을 확인하는 절차는 [TODO](TODO.md)에 있습니다.
 
 ## 코드 찾기
@@ -42,6 +43,7 @@ npm run dev
 | src/main.ts · src/router.ts | Vue SPA 시작, 화면 지연 로딩, 로그인·PIN·대화 진입 조건 |
 | src/stores | Pinia 로그인, 프로필, 아이 선택, 마을·대화 상태, 알림 |
 | src/api.ts · src/domain.ts · src/demo.ts | Axios REST 요청, 역할별 토큰, 응답 타입, 개발용 예시 데이터 |
+| src/session.ts · src/coach.mjs · src/regions.ts | 세션 조회로 이어하기와 영상편지 마무리, 표정 코칭 간격, 동네 대표 좌표 150곳 |
 | src/pages · src/components | 가입, 마을, 대화, 영상편지, 보호자 화면과 공통 입력·모달 |
 | src/Service.vue · src/game · assets/blender_lab/han_glb | [3D 마을](https://github.com/OneStep-team/onestep-3d-test) 서비스 코드와 압축 GLB 43개 |
 | mediapipe-client · src/letter.mjs | 얼굴·시선·음성 감지와 제출 데이터 구성 |
@@ -88,11 +90,12 @@ Node 22.14와 Chrome이 설치된 환경에서 `npm ci` 후 `npm run dev`로 개
 | 명령 | 검증 범위 |
 | --- | --- |
 | `npm test` | API 처리, 영상편지 계약, 미디어 모듈 단위 검사 |
-| `npm run test:qa` | 아래 브라우저 검사 네 가지를 순차 실행. 실제 계정과 카메라 없이 동작 |
+| `npm run test:qa` | 아래 브라우저 검사 다섯 가지를 순차 실행. 실제 계정과 카메라 없이 동작 |
 | `npm run test:demo` | 18개 상태 × 6개 화면 크기에서 가로 넘침, 마을 조작 영역 겹침, 키보드 포커스와 체험 흐름 |
 | `npm run test:touch` | 터치로 걷기·시점 이동, 세로에서 가로 전환, 전경·걷기 전환, WebGL 컨텍스트 손실 후 복구 |
 | `npm run test:perf` | 고밀도 가상 화면에서 마을 준비 시간, 화면 그리기 횟수, 버퍼 크기, 모달과 동작 줄이기 전환 |
 | `npm run test:errors` | 브라우저에서 통신 오류와 인증 실패 응답을 모의해 재시도·PIN 잠금·세션 만료 검사 |
+| `npm run test:recovery` | 모의 Spring으로 응답 유실, 503·413 재시도, 정답 강조, 영상편지 도중 나가기와 새로고침, 가입 입력칸 오류 검사 |
 | `npm run build` | 타입, 서비스 번들, 43개 GLB 확인 |
 | `node scripts/preview-check.mjs` | 빌드 후 로컬 미리보기에서 체험 버튼 미표시, 보호 경로, SPA 새로고침과 초기 요청 확인 |
 
