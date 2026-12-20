@@ -58,3 +58,19 @@ MEMBER 토큰과 선택한 아이 ID는 탭 세션에 보관합니다. GUARDIAN 
 | `npm run preview` | 빌드 결과 확인. 체험 버튼이 없으므로 일반 로그인에는 서버 필요 |
 
 배포 시 정적 서버에서 SPA 경로를 index.html로 연결하세요. 기능을 마칠 때마다 [TODO.md](TODO.md)의 해당 항목에 체크하고 확인 방법과 남은 예외를 함께 업데이트합니다.
+
+## STEP 13 로컬 통합 테스트
+
+Chrome, 프론트 5173, Spring 8080, AI 8081과 테스트용 DB가 필요합니다. AI의 /api/ai/health가 UP이고 apiKeyConfigured가 false인 환경에서만 실행합니다. 실제 운영 계정과 아동 정보는 사용하지 마세요. 각 대화 테스트는 로컬 DB에 세션과 리포트를 남깁니다.
+
+개발 서버와 별도 터미널에서 테스트 전용 STEP_EMAIL, STEP_PASSWORD, STEP_PIN 환경 변수를 지정하세요. PIN은 앞자리 0을 유지하도록 네 자리 문자열로 설정합니다. 값은 저장소에 기록하지 않습니다.
+
+| 실행 명령 | 동작 |
+| --- | --- |
+| `npm run test:local -- signup` | 신규 계정 전용. 가상 프로필 가입과 로그인, 보호자 PIN 확인 |
+| `npm run test:local -- full` | 기존 계정으로 놀이터에서 대화 후 가상 카메라와 합성음으로 NO_FACE 세 번, 새 리포트 확인 |
+| `npm run test:local -- silence` | 빵집에서 무음 입력으로 NO_RESPONSE 세 번, 음성 파일 제외와 새 리포트 확인 |
+| `npm run test:local -- smile` | 빵집 HAPPY 주제에서 테스트 브라우저의 얼굴 검출 결과만 합성 웃음으로 대체해 성공 경로 확인 |
+| `npm run test:local -- reports` | 기존 완료 리포트 상세 조회 |
+
+가입한 계정은 다음 실행부터 signup을 건너뜁니다. Chrome 가상 장치를 이용하고 앱 소리는 테스트 중 끕니다. 표정 분류 이후의 처리와 로컬 API 요청·응답은 실제 코드를 사용합니다. AI 키가 없을 때의 대체 동작이므로 실시간 표정 정확도, 음성 인식 품질, 외부 모델의 답변과 피드백 음성은 별도로 확인해야 합니다.
