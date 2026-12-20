@@ -1,0 +1,162 @@
+{
+  "sandbox": {
+    "original": 2983988,
+    "compact": 2505212
+  },
+  "seesaw": {
+    "original": 1001944,
+    "compact": 668964
+  },
+  "cafe_set": {
+    "original": 1798848,
+    "compact": 968084
+  },
+  "pot_daisy": {
+    "original": 1195024,
+    "compact": 746372
+  },
+  "pot_pink": {
+    "original": 1148948,
+    "compact": 700112
+  },
+  "wood_stairs": {
+    "original": 799696,
+    "compact": 458524
+  },
+  "pot_violet": {
+    "original": 1088416,
+    "compact": 683848
+  },
+  "pot_marigold": {
+    "original": 2673700,
+    "compact": 1882608
+  },
+  "pot_primrose": {
+    "original": 1519228,
+    "compact": 840436
+  },
+  "rock_08": {
+    "original": 18380,
+    "compact": 12728
+  },
+  "rock_10": {
+    "original": 19436,
+    "compact": 13232
+  },
+  "flowers_02": {
+    "original": 155596,
+    "compact": 117276
+  },
+  "flowers_04": {
+    "original": 215916,
+    "compact": 162244
+  },
+  "flowers_05": {
+    "original": 112712,
+    "compact": 87120
+  },
+  "flowers_08": {
+    "original": 153796,
+    "compact": 116316
+  },
+  "fountain": {
+    "original": 4626864,
+    "compact": 3760932
+  },
+  "bridge": {
+    "original": 1903836,
+    "compact": 1009916
+  },
+  "bench": {
+    "original": 200500,
+    "compact": 131684
+  },
+  "streetlamp": {
+    "original": 189848,
+    "compact": 124304
+  },
+  "swing": {
+    "original": 355440,
+    "compact": 230788
+  },
+  "slide": {
+    "original": 387780,
+    "compact": 247580
+  },
+  "cottage": {
+    "original": 7968876,
+    "compact": 4219480
+  },
+  "bakery": {
+    "original": 6859740,
+    "compact": 3591284
+  },
+  "town_hall": {
+    "original": 9298108,
+    "compact": 4665772
+  },
+  "apple_tree": {
+    "original": 1824664,
+    "compact": 910296
+  },
+  "orange_tree": {
+    "original": 1835036,
+    "compact": 890464
+  },
+  "bus_stop": {
+    "original": 1523660,
+    "compact": 978776
+  },
+  "fence": {
+    "original": 157244,
+    "compact": 107588
+  },
+  "pine": {
+    "original": 208696,
+    "compact": 113232
+  },
+  "beach_lounger": {
+    "original": 268632,
+    "compact": 171176
+  },
+  "palm": {
+    "original": 312396,
+    "compact": 161200
+  },
+  "flowers_01_natural": {
+    "original": 212812,
+    "compact": 158008
+  },
+  "flowers_07": {
+    "original": 159884,
+    "compact": 122032
+  },
+  "flowers_15": {
+    "original": 203044,
+    "compact": 151668
+  },
+  "foliage_06": {
+    "original": 83048,
+    "compact": 64856
+  },
+  "foliage_08": {
+    "original": 203080,
+    "compact": 150072
+  },
+  "foliage_12": {
+    "original": 203068,
+    "compact": 150632
+  },
+  "foliage_17": {
+    "original": 36416,
+    "compact": 31024
+  },
+  "rock_03": {
+    "original": 61864,
+    "compact": 40988
+  },
+  "rock_12": {
+    "original": 19040,
+    "compact": 13008
+  }
+}

@@ -1,0 +1,124 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { guardian, message } from '../api'
+import type { Member } from '../domain'
+import { useAuth } from '../stores/auth'
+import { useUi } from '../stores/ui'
+import ParentFields from '../components/ParentFields.vue'
+import ChildFields from '../components/ChildFields.vue'
+import Submit from '../components/Submit.vue'
+import Status from '../components/Status.vue'
+const router = useRouter(),
+  auth = useAuth(),
+  ui = useUi()
+const me = ref<Member>(),
+  busy = ref(true),
+  error = ref(''),
+  saving = ref(false),
+  notice = ref('')
+const password = ref(''),
+  next = ref(''),
+  mode = ref('password'),
+  consent = ref(false)
+async function load() {
+  busy.value = true
+  error.value = ''
+  try {
+    me.value = await guardian<Member>('/members/me')
+  } catch (e) {
+    error.value = message(e)
+  } finally {
+    busy.value = false
+  }
+}
+onMounted(load)
+async function save(key: string) {
+  if (saving.value || !me.value) return
+  if (auth.demo) {
+    ui.notify('체험 계정에서는 회원 정보를 변경할 수 없어요.')
+    return
+  }
+  saving.value = true
+  notice.value = ''
+  const { name, region, phone, child } = me.value
+  try {
+    const path = '/members/me'
+    if (key === 'parent') await guardian(path, 'PUT', { name, phone, region })
+    else if (key === 'child') {
+      const { nickname, birthDate, commLevel, interests } = child
+      await guardian(path + '/children/' + child.childId, 'PUT', {
+        nickname,
+        birthDate,
+        commLevel,
+        interests,
+      })
+    } else if (key === 'withdraw') {
+      if (!consent.value) return
+      await guardian(path, 'DELETE', { password: password.value })
+      auth.logout()
+      router.replace('/login')
+    } else
+      await guardian(path + '/' + key, 'PATCH', {
+        currentPassword: password.value,
+        [key === 'pin' ? 'newPin' : 'newPassword']: next.value,
+      })
+    password.value = ''
+    next.value = ''
+    ui.notify('변경을 완료했어요.')
+  } catch (e) {
+    notice.value = message(e)
+    ui.notify(notice.value)
+  } finally {
+    saving.value = false
+  }
+}
+function clearFields() {
+  next.value = ''
+  password.value = ''
+  consent.value = false
+}
+</script>
+<template>
+  <h1>내 정보</h1>
+  <Status :busy="busy" :error="error" @retry="load"
+    ><template v-if="me"
+      ><p v-if="auth.demo">체험용 예시 정보입니다. 개인정보는 입력하지 마세요.</p>
+      <div class="columns">
+        <form class="card" @submit.prevent="save('parent')">
+          <h2>보호자 정보</h2>
+          {{ me.email }} · 가입일 {{ me.createdAt.slice(0, 10) }}<ParentFields v-model="me" /><Submit
+            :busy="saving"
+            >보호자 정보 저장</Submit
+          >
+        </form>
+        <form class="card" @submit.prevent="save('child')">
+          <h2>아이 정보</h2>
+          <ChildFields v-model="me.child" /><Submit :busy="saving">아이 정보 저장</Submit>
+        </form>
+      </div>
+      <form class="card" v-if="!auth.demo" @submit.prevent="save(mode)">
+        <h2>계정 관리</h2>
+        <select v-model="mode" aria-label="계정 관리 항목" @change="clearFields">
+          <option value="password">비밀번호 변경</option>
+          <option value="pin">PIN 변경</option>
+          <option value="withdraw">회원 탈퇴</option>
+        </select>
+        <label>현재 비밀번호<input required type="password" v-model="password" /></label
+        ><label v-if="mode === 'withdraw'" class="choice"
+          ><input required type="checkbox" v-model="consent" />탈퇴 후 같은 이메일로 재가입할 수 없음을
+          확인했습니다.</label
+        >
+        <label v-else
+          >{{ mode === 'pin' ? '새 PIN 네 자리' : '새 비밀번호 (영문과 숫자 포함 8자 이상)'
+          }}<input
+            required
+            type="password"
+            :pattern="mode === 'pin' ? '[0-9]{4}' : '(?=.*[A-Za-z])(?=.*[0-9]).{8,}'"
+            v-model="next"
+        /></label>
+        <Submit :busy="saving" :error="notice">{{ mode === 'withdraw' ? '탈퇴 확정' : '변경하기' }}</Submit>
+      </form></template
+    ></Status
+  >
+</template>

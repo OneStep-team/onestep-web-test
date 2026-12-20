@@ -1,0 +1,75 @@
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-swiftshader'] })
+try {
+  const p = await b.newPage({ viewport: { width: 1200, height: 770 }, reducedMotion: 'reduce' })
+  p.setDefaultTimeout(18000)
+  const errors = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  p.on('response', (r) => {
+    if (r.status() >= 400) errors.push(r.status() + ' ' + new URL(r.url()).pathname)
+  })
+  p.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text().slice(0, 170))
+  })
+  const url = 'http://localhost:5173'
+  const click = (name) => p.getByText(name, { exact: true }).first().click()
+
+  const wait = (name) => p.getByText(name, { exact: true }).first().waitFor()
+  await p.goto(url + '/guardian')
+  await wait('회원가입')
+  await p.getByText('체험 계정으로').click()
+  await wait('보호자 공간')
+  await click('보호자 공간')
+  const pin = async () => {
+    await p.locator('dialog input').fill('1234')
+    await click('확인')
+  }
+  await pin()
+  await wait('연습 리포트')
+  await click('자세히 보기 →')
+  await wait('가정 미션')
+  await click('연습 주제')
+  await click('주제 추가')
+  await p.locator('dialog input').fill('연습 새 주제')
+  await p.locator('dialog select').nth(2).selectOption({ label: '위로하기' })
+  await click('저장')
+  await wait('연습 새 주제')
+  await click('연습 새 주제')
+  await click('삭제')
+  await click('삭제 확인')
+  await p.locator('dialog').waitFor({ state: 'hidden' })
+  await click('내 정보')
+  await wait('아이 정보 저장')
+  await click('아이 화면으로')
+  await click('마을에서 놀기')
+  await wait('마을 전경')
+  await click('놀이터 · 민수')
+  await p.locator('dialog .listitem').first().click()
+  await wait('민수')
+  await p.locator('.conversation .listitem').last().click()
+  await p.getByText('괜찮아.', { exact: false }).waitFor()
+  for (let i = 1; i < 4; i++) {
+    await p.locator('.conversation .listitem').first().click()
+    await wait(i + 1 + ' / 4')
+  }
+  await p.getByText('영상편지 보내기').click()
+  await click('예시 결과 보기')
+  await wait('마을로 돌아가기')
+  await click('마을로 돌아가기')
+  await wait('마을 전경')
+  await click('보호자')
+  await pin()
+  await wait('연습 리포트')
+  await click('로그아웃')
+  await wait('회원가입')
+  await p.goBack()
+  await wait('회원가입')
+  await p.setViewportSize({ width: 360, height: 800 })
+  await click('회원가입')
+  await wait('보호자 정보')
+  assert.deepEqual(errors, [])
+  console.log('DEMO TEST PASS')
+} finally {
+  await b.close()
+}
