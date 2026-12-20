@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import Service from '../Service.vue'
 import { api, message } from '../api'
+import { closeLeftLetter } from '../session'
 import { useGame } from '../stores/game'
 import { useAuth } from '../stores/auth'
 import { weatherNames, emotions, type Session, type Place, type Weather } from '../domain'
@@ -19,7 +20,7 @@ const selected = ref<Place>(),
   failure = ref(''),
   version = ref(0)
 const available = ref(false)
-const markers = ref<{ x: number; y: number; near: boolean; code: string }[]>([])
+const markers = ref<{ x: number; y: number; near: boolean; covered: boolean; code: string }[]>([])
 const friends = computed(() =>
   game.places.map((p) => ({ p, mark: markers.value.find((m) => m.code === p.code) })),
 )
@@ -33,18 +34,21 @@ async function load() {
       if (alive) game.weather = w
     })
     .catch(() => {
-      if (alive) game.weather = null
+      if (alive) game.weather = { weatherType: 'SUNNY', temperature: null, regionName: null, isDefault: true }
     })
   try {
     const data = await api<Place[]>('/game/places')
-    if (alive) game.places = data
+    if (alive) game.places = data.filter((p) => p.npc)
   } catch (e) {
     error.value = message(e)
   } finally {
     loading.value = false
   }
 }
-onMounted(load)
+onMounted(() => {
+  void load()
+  if (!auth.demo) void closeLeftLetter()
+})
 const near = computed(() => friends.value.find((f) => f.mark?.near)?.p)
 function greet(event: KeyboardEvent) {
   if (
@@ -97,8 +101,12 @@ async function start(topicId: number) {
     />
     <div class="villagebar">
       <button @click="pin = true">보호자</button
-      ><small v-if="game.weather"
-        >{{ weatherNames[game.weather.weatherType] }}
+      ><small
+        v-if="game.weather"
+        :title="
+          game.weather.isDefault ? '날씨를 불러오지 못해 맑은 마을로 보여요' : game.weather.regionName || ''
+        "
+        >{{ game.weather.isDefault ? '☀️ 맑은 마을' : weatherNames[game.weather.weatherType] }}
         {{ game.weather.temperature == null ? '' : game.weather.temperature + '°' }}</small
       >
     </div>
@@ -107,7 +115,7 @@ async function start(topicId: number) {
         <button
           v-if="mark"
           class="marker"
-          :class="{ near: mark.near }"
+          :class="{ near: mark.near, covered: mark.covered }"
           :style="{ left: mark.x + '%', top: mark.y + '%' }"
           @click="open(p)"
         >
@@ -136,7 +144,9 @@ async function start(topicId: number) {
       @close="!starting && (selected = undefined)"
     >
       <p v-if="selected.topics.length">어떤 이야기를 나눠 볼까요?</p>
-      <p v-if="!selected.topics.length">아직 연습 주제가 없어요.</p>
+      <p v-if="!selected.topics.length">
+        아직 나눌 이야기가 없어요. 보호자 공간에서 연습 주제를 추가해 주세요.
+      </p>
       <p role="status" v-if="starting">친구가 이야기를 준비하고 있어요…</p>
       <p class="error" v-if="failure">{{ failure }}</p>
       <button
@@ -262,6 +272,9 @@ async function start(topicId: number) {
 .friends button:hover {
   background: #365d3c;
   color: white;
+}
+.marker.covered:not(.near) {
+  opacity: 0.55;
 }
 .marker:after {
   content: '';

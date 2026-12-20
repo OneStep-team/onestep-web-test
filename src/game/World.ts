@@ -7,7 +7,7 @@ import { loadCascades,loadRiver,loadSea } from './Waterways'
 import { createEnvironment,scenery,type ViewTarget } from './Environment'
 import { villageLight,contactMap,softenColors } from './Daylight'
 import { createWalk } from './Walk'
-import { createVillage } from './Village'
+import { createVillage, surface } from './Village'
 import { disposeMesh,loadModels,models,props,type Model } from './Models'
 
 export type Cell = { x: number; z: number }
@@ -235,6 +235,18 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
     return [...loaded.keys()]
   })
 
+  // 마커 앞을 건물이나 나무가 가리는지 확인한다. 이동 중에는 0.2초마다만 검사한다.
+  const covered=[false,false]
+  let checkedAt=-Infinity, recheck=0
+  const sightRay=new THREE.Raycaster()
+  function hides(view:THREE.Camera,spot:THREE.Vector3) {
+    const origin=view.getWorldPosition(new THREE.Vector3())
+    if(!walking) return false
+    const way=spot.clone().sub(origin)
+    sightRay.set(origin,way.clone().normalize())
+    sightRay.far=way.length()-1
+    return sightRay.far>0 && sightRay.intersectObjects([...loaded.values()],true).length>0
+  }
   return {
     onProjectionChange(fn:()=>void){ onProjection=fn; fn() },
     pauseInput(paused:boolean) {
@@ -245,12 +257,18 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
     },
     snapshot:walk.snapshot,resume:walk.resume,
     markers() {
+      const now=performance.now()
+      const check=now-checkedAt>200
+      if(check) checkedAt=now
+      else if(!recheck) recheck=window.setTimeout(()=>{recheck=0;if(!disposed)onProjection?.()},220)
       const view=walking?walk.camera:camera
       return (['PLAYGROUND','BAKERY']).flatMap((code,i)=>{
         const x=i?11.8:-9.5,z=i?4.4:0
-        const point=new THREE.Vector3(x,1.5,z).multiplyScalar(metresPerUnit).project(view)
+        const spot=new THREE.Vector3(x,surface(x,z)+1.5,z).multiplyScalar(metresPerUnit)
+        if(check) covered[i]=hides(view,spot)
+        const point=spot.clone().project(view)
         if(Math.abs(point.z)>1||Math.abs(point.x)>.76||Math.abs(point.y)>.68)return []
-        return [{code,x:(point.x+1)*50,y:(1-point.y)*50,near:walking&&Math.hypot(x-walk.player.position.x,z-walk.player.position.z)<2.8}]
+        return [{code,covered:covered[i],x:(point.x+1)*50,y:(1-point.y)*50,near:walking&&Math.hypot(x-walk.player.position.x,z-walk.player.position.z)<2.8}]
       })
     },
     setModels, ready,
@@ -308,6 +326,7 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
     },
     dispose() {
       disposed=true
+      window.clearTimeout(recheck)
       onProjection=undefined
       environment.dispose()
       disposeSurfaces()
