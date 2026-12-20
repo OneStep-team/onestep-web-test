@@ -6,7 +6,7 @@ import { join } from 'node:path'
 const { STEP_EMAIL: email, STEP_PASSWORD: password, STEP_PIN: pin } = process.env
 assert(email && password && pin, 'Set STEP_EMAIL, STEP_PASSWORD and STEP_PIN')
 const mode = process.argv[2] || 'full'
-assert(['signup', 'full', 'reports', 'village', 'silence', 'smile'].includes(mode))
+assert(['guardian', 'signup', 'full', 'reports', 'village', 'silence', 'smile'].includes(mode))
 const health = await (await fetch('http://localhost:8081/api/ai/health')).json()
 assert.equal(health.status, 'UP')
 assert.equal(health.apiKeyConfigured, false, 'Only run against a local keyless AI server')
@@ -145,6 +145,59 @@ async function run() {
   await guardian()
   const prev = await check(calls.find((r) => r.url() === server + '/reports'))
   for (const row of prev) seen.add(row.reportId)
+  if (mode === 'guardian') {
+    const title = '연습 확인 ' + Date.now()
+    await p.getByLabel('리포트 상태').selectOption('DONE')
+    if (prev.some((r) => r.status === 'DONE')) {
+      seen.clear()
+      await reports()
+    }
+    await click('연습 주제')
+    await click('주제 추가')
+    await click('AI로 초안 채우기')
+    await p.getByLabel('연습할 상황').fill('놀이터에서 친구와 그네를 번갈아 타요.')
+    const summary = resp('/topics/summarize')
+    await click('초안 만들기')
+    await check(await summary)
+    await exact('초안 적용 전으로 되돌리기').waitFor()
+    await loc('dialog input').fill(title)
+    await loc('dialog select').nth(2).selectOption({ label: '차례 기다리기' })
+    const added = resp('/topics')
+    await click('저장')
+    const result = await check(await added)
+    await click(title)
+    await loc('dialog input').fill(title + ' 수정')
+    await click('저장')
+    await exact(title + ' 수정').waitFor()
+    await p.reload()
+    await guardianPage()
+    await p.getByLabel('주제 유형').selectOption('family')
+    await p.getByLabel('주제 검색').fill(title)
+    await click(title + ' 수정')
+    await exact('주제 수정').waitFor()
+    const loaded = calls.findLast((r) => r.url().match(/\/topics\/\d+$/) && r.request().method() === 'GET')
+    const detail = await check(loaded)
+    assert.equal(detail.title, title + ' 수정')
+    if (result?.topicId) assert(loaded.url().endsWith('/' + result.topicId))
+    await click('삭제')
+    await click('삭제 확인')
+    await loc('dialog').waitFor({ state: 'hidden' })
+    await exact(title + ' 수정').waitFor({ state: 'hidden' })
+    await click('내 정보')
+    await exact('아이 정보 저장').waitFor()
+    await p.getByLabel('계정 관리 항목').selectOption('pin')
+    for (const [idx, v] of ['sample', '1234', '4567'].entries()) await loc('.security input').nth(idx).fill(v)
+    await click('변경하기')
+    await exact('새 값과 확인 입력이 일치하지 않아요.').waitFor()
+    assert(!calls.some((r) => r.url().includes('/members/me') && r.request().method() !== 'GET'))
+    console.log('GUARDIAN OK')
+    return
+  }
+  async function guardianPage() {
+    await loc('dialog input').fill(pin)
+    await click('확인')
+    await exact('주제 추가').waitFor()
+  }
   if (mode === 'signup') return
   if (mode === 'reports') {
     seen.clear()

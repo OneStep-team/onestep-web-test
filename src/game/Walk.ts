@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { type Collision, radius, spawn } from './Collision'
+import { type Collision, spawn } from './Collision'
 import { playerShade } from './Daylight'
 import { metresPerUnit, unit } from './Terrain'
 import { surface } from './Village'
@@ -14,19 +14,30 @@ export function createWalk(canvas: HTMLCanvasElement, stick: HTMLElement, draw: 
   player.position.set(spawn[0],0,spawn[1])
   const startYaw = Math.atan2(-2,9)
   player.rotation.y = startYaw
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(radius * metresPerUnit, .7, 10, 24),
-    new THREE.MeshStandardMaterial({ color: 0xff944f }))
-  body.position.y = .7
-  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(.354, .354, .115, 32),
-    new THREE.MeshStandardMaterial({ color: 0xfff6cf }))
-  stripe.position.y = .84
+  // Local -Z is forward. Preserve the existing ground pivot and collision radius.
+  const ball = new THREE.SphereGeometry(1, 20, 14)
+  const sprout = new THREE.Group()
   const shadow = playerShade()
-  const arrow = new THREE.Mesh(new THREE.ConeGeometry(.15, .32, 3),
-    new THREE.MeshBasicMaterial({ color: 0xfff9db }))
-  arrow.rotation.x = -Math.PI / 2
-  arrow.position.set(0, .07, -.68)
-  arrow.scale.z = .22
-  player.add(body, stripe, shadow, arrow)
+  player.add(shadow, sprout)
+  function oval(color:number, x:number,y:number,z:number,w:number,h:number,d:number){
+    const part=new THREE.Mesh(ball,new THREE.MeshStandardMaterial({color,roughness:.84}))
+    part.position.set(x,y,z)
+    part.scale.set(w,h,d)
+    sprout.add(part)
+    return part
+  }
+  oval(0xffb54d,0,.57,0,.46,.49,.44)
+  oval(0xfff2c8,0,.59,-.28,.36,.36,.185)
+  for(const side of [-1,1]){
+    oval(0x573b27,side*.135,.65,-.45,.034,.057,.02)
+    oval(0xff9677,side*.22,.55,-.427,.065,.035,.014)
+    oval(0xca7635,side*.18,.11,-.04,.15,.108,.185)
+    oval(side===1?0x6ba84b:0x99c649,side*.116,1.13,0,.19,.085,.088).rotation.z=side*.58
+  }
+  oval(0x70422a,0,.53,-.465,.046,.025,.014)
+  oval(0xd57c39,0,.53,.375,.26,.26,.13)
+  oval(0xffd67a,0,.56,.477,.21,.09,.035)
+  const motion=matchMedia('(prefers-reduced-motion: reduce)')
 
   let active = false
   let yaw = startYaw, pitch = .31, distance = 5.4
@@ -65,7 +76,7 @@ export function createWalk(canvas: HTMLCanvasElement, stick: HTMLElement, draw: 
       input.setLength(key('ShiftLeft') || key('ShiftRight') ? 5 : 3)
     } else {
       const amount = stickInput.length()
-      if (amount < .12) return
+      if (amount < .12) {sprout.position.y=0; draw(); return}
       input.copy(stickInput).setLength(amount > .88 ? 5 : 3 * (amount - .12) / .76)
     }
     const dx = input.x * Math.cos(yaw) + input.y * Math.sin(yaw)
@@ -73,6 +84,7 @@ export function createWalk(canvas: HTMLCanvasElement, stick: HTMLElement, draw: 
     collision.move(player.position,dx*dt*unit,dz*dt*unit)
     player.position.y = surface(player.position.x, player.position.z)
     player.rotation.y = Math.atan2(-dx, -dz)
+    sprout.position.y=motion.matches?0:Math.abs(Math.sin(now*.012))*.065
     updateCamera()
     frame = requestAnimationFrame(tick)
   }
@@ -98,6 +110,7 @@ export function createWalk(canvas: HTMLCanvasElement, stick: HTMLElement, draw: 
     stick.style.removeProperty('--y')
   }
   function stop() {
+    sprout.position.y=0
     cancelAnimationFrame(frame)
     frame = 0
     keys.clear()

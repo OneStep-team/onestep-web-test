@@ -28,31 +28,39 @@ async function load() {
     busy.value = false
   }
 }
+function jump(id: string) {
+  document.getElementById(id)?.focus()
+}
 onMounted(load)
 </script>
 <template>
   <RouterLink to="/guardian">← 연습 기록</RouterLink>
   <Status :busy="busy" :error="error" @retry="load"
-    ><article v-if="report" class="card">
+    ><article v-if="report" class="card story">
+      <small class="eyeline">연습 리포트</small>
       <h1>{{ report.topicTitle }}</h1>
       <small>{{ report.startedAt?.slice(0, 10) }}</small>
-      <p>{{ report.summary }}</p>
+      <p class="overview">{{ report.summary }}</p>
+      <div class="jump">
+        <button @click="jump('missions')">가정 미션 ↓</button
+        ><button v-if="detail?.nextSessionPlan" @click="jump('plan')">다음 연습 ↓</button>
+      </div>
       <template v-for="(title, key) in headings" :key="key"
         ><section v-if="detail?.[key]">
           <h2>{{ title }}</h2>
           <p>{{ detail[key] }}</p>
         </section></template
       >
-      <h2>가정 미션</h2>
+      <h2 tabindex="-1" id="missions">가정 미션</h2>
       <p v-if="!detail?.homeMissions?.length">{{ report.homeMission }}</p>
-      <section class="item" v-for="m in detail?.homeMissions" :key="m.title">
-        <b>{{ m.title }} · {{ m.durationMinutes }}분</b>
+      <section class="mission" v-for="m in detail?.homeMissions" :key="m.title">
+        <b>{{ m.title }}</b> <span v-if="m.durationMinutes" class="tag">{{ m.durationMinutes }}분</span>
         <p>{{ m.situationAndPrep }}</p>
-        <blockquote>{{ m.parentScriptExample }}</blockquote>
+        <blockquote v-if="m.parentScriptExample">{{ m.parentScriptExample }}</blockquote>
         <p>{{ m.coachingTip }}</p>
       </section>
       <section v-if="detail?.nextSessionPlan">
-        <h2>다음 연습</h2>
+        <h2 tabindex="-1" id="plan">다음 연습</h2>
         {{ emotions[detail.nextSessionPlan.recommendedEmotion] }} ·
         {{ detail.nextSessionPlan.recommendedTargetSkill }}
         <p>

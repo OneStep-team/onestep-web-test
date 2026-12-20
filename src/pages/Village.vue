@@ -44,6 +44,22 @@ async function load() {
   }
 }
 onMounted(load)
+const near = computed(() => friends.value.find((f) => f.mark?.near)?.p)
+function greet(event: KeyboardEvent) {
+  if (
+    event.code === 'KeyE' &&
+    !event.repeat &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.metaKey &&
+    near.value &&
+    !pin.value &&
+    !selected.value
+  )
+    open(near.value)
+}
+onMounted(() => window.addEventListener('keydown', greet))
+onUnmounted(() => window.removeEventListener('keydown', greet))
 function open(p: Place) {
   selected.value = p
   failure.value = ''
@@ -80,25 +96,38 @@ async function start(topicId: number) {
       >
     </div>
     <template v-for="{ p, mark } in friends" :key="p.placeId">
-      <button v-if="mark" class="marker" :style="{ left: mark.x + '%', top: mark.y + '%' }" @click="open(p)">
-        {{ emotions[p.topics[0]?.npcEmotion]?.split(' ')[0] || '👋' }} {{ p.npc.name }}
+      <button
+        v-if="mark"
+        class="marker"
+        :class="{ near: mark.near }"
+        :style="{ left: mark.x + '%', top: mark.y + '%' }"
+        @click="open(p)"
+      >
+        <span class="portrait" :class="{ bread: p.code === 'BAKERY' }" aria-hidden="true">{{
+          p.code === 'BAKERY' ? '🍞' : '🛝'
+        }}</span>
+        {{ p.npc.name }}
         {{ mark.near ? '· 말 걸기' : '' }}
       </button></template
     >
-    <div class="friends">
+    <div class="friends" aria-label="친구 바로 만나기">
       <button v-if="error" @click="load">{{ error }} · 다시 시도</button
       ><span v-else-if="loading">친구를 찾고 있어요…</span
       ><span v-else-if="!game.places.length">지금은 만날 친구가 없어요.</span>
       <button v-for="p in game.places" :key="p.placeId" @click="open(p)">
-        {{ p.name }} · {{ p.npc.name }}
+        <span class="portrait" :class="{ bread: p.code === 'BAKERY' }" aria-hidden="true">{{
+          p.code === 'BAKERY' ? '🍞' : '🛝'
+        }}</span><span>{{ p.name }} · {{ p.npc.name }}</span
+        ><span aria-hidden="true">›</span>
       </button>
     </div>
     <Pin v-if="pin" @close="pin = false" />
     <Modal
       v-if="selected"
-      :title="selected.npc.name + '와 이야기하기'"
+      :title="selected.name + ' · ' + selected.npc.name"
       @close="!starting && (selected = undefined)"
     >
+      <p v-if="selected.topics.length">어떤 이야기를 나눠 볼까요?</p>
       <p v-if="!selected.topics.length">아직 연습 주제가 없어요.</p>
       <p role="status" v-if="starting">친구가 이야기를 준비하고 있어요…</p>
       <p class="error" v-if="failure">{{ failure }}</p>
@@ -109,7 +138,8 @@ async function start(topicId: number) {
         :disabled="starting"
         @click="start(t.topicId)"
       >
-        {{ emotions[t.npcEmotion] }} · {{ t.title }} <small>{{ t.isDefault ? '추천' : '우리 가족' }}</small>
+        <span class="mood">{{ emotions[t.npcEmotion].split(' ')[0] }}</span><span>{{ t.title }}</span
+        ><small>{{ t.isDefault ? '추천' : '우리 가족' }}</small>
       </button>
     </Modal>
   </div>
@@ -161,9 +191,10 @@ async function start(topicId: number) {
   top: max(16px, env(safe-area-inset-top));
 }
 .villagebar small,
-.friends span,
+.friends > span,
 .marker,
-.town button {
+.town > .villagebar button,
+.friends button {
   background: #fff9e7;
   border-radius: 32px;
   padding: 12px;
@@ -195,6 +226,85 @@ async function start(topicId: number) {
   .town button {
     font-size: 13px;
     padding: 10px;
+  }
+}
+
+.friends button,
+.marker {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 14px 6px 7px;
+  border: 2px solid white;
+  min-height: 48px;
+}
+.portrait {
+  display: grid;
+  place-items: center;
+  background: #dbeab6;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  font-size: 19px;
+}
+.bread {
+  background: #ffe1b5;
+}
+.marker.near,
+.friends button:hover {
+  background: #365d3c;
+  color: white;
+}
+.marker:after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 6px);
+  border: 6px solid transparent;
+  border-top-color: white;
+}
+.friends button span:last-child {
+  font-size: 21px;
+}
+.listitem {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  background: #fffdf4;
+  border-color: #e3e8cf;
+  padding: 12px;
+}
+.listitem:hover {
+  background: #f0f6dc;
+}
+.listitem small {
+  background: #e8f1d9;
+  border-radius: 12px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.mood {
+  font-size: 26px;
+}
+@media (max-width: 480px) {
+  .friends button {
+    gap: 5px;
+    padding: 5px 9px 5px 5px;
+  }
+  .marker {
+    padding: 5px 9px;
+  }
+  .marker .portrait {
+    display: none;
+  }
+  .friends {
+    max-width: 55vw;
+  }
+  .town .villagebar small {
+    font-size: 12px;
+    padding: 9px;
+  }
+  .friends button span:nth-child(2) {
+    white-space: normal;
   }
 }
 </style>

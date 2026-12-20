@@ -221,6 +221,10 @@ export function createWorld(canvas: HTMLCanvasElement, stick: HTMLElement, repor
   })
 
   return {
+    pauseInput(paused:boolean) {
+      controls.enabled = !walking && !paused
+      walk.enable(walking && !paused)
+    },
     snapshot:walk.snapshot,resume:walk.resume,
     markers() {
       const view=walking?walk.camera:camera

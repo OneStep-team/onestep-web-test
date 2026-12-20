@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { createWorld } from './game/World'
 import { useGame } from './stores/game'
 import { names } from './game/Models'
@@ -31,6 +31,10 @@ function switchView() {
   if (!walking.value) world?.reset()
 }
 
+watch(
+  () => props.paused,
+  (paused) => world?.pauseInput(paused),
+)
 onMounted(async () => {
   try {
     world = createWorld(canvas.value!, stick.value!, () => {}, 'compact', 'compact', true, undefined)
@@ -42,6 +46,7 @@ onMounted(async () => {
     }
     if (game.position) world.resume(game.position)
     if (query.get('view') === 'overview') switchView()
+    world.pauseInput(props.paused)
     ready.value = true
     markerTimer = window.setInterval(() => {
       if (!props.paused) emit('markers', world?.markers() || [])
