@@ -3,8 +3,9 @@ import { ref, onUnmounted } from 'vue'
 import Modal from '../components/Modal.vue'
 import { useRouter } from 'vue-router'
 import { api, message } from '../api'
+import { readSession, unsure } from '../session'
 import { useGame } from '../stores/game'
-import { emotions, colors, type Choice, type Closing, type Answer } from '../domain'
+import { emotions, colors, type Choice, type Closing, type Answer, type Turn } from '../domain'
 const game = useGame(),
   router = useRouter(),
   s = game.session!
@@ -13,7 +14,8 @@ const note = ref(''),
   busy = ref(false),
   waiting = ref(false),
   ended = ref(false),
-  retry = ref<Choice>()
+  retry = ref<() => void>(),
+  hint = ref<number>()
 const chosen = ref<number>(),
   reacted = ref(false)
 const leave = ref(false)
@@ -26,6 +28,48 @@ onUnmounted(() => {
   clearTimeout(timer)
   clearTimeout(transition)
 })
+function moveTo(turn: Turn) {
+  chosen.value = undefined
+  reacted.value = false
+  hint.value = undefined
+  s.turn = turn
+  note.value = ''
+  time = performance.now()
+}
+// 응답을 받지 못했을 때: 서버가 어디까지 처리했는지 확인하고 그 단계에서 이어간다.
+async function recover(c: Choice, reason: string) {
+  try {
+    const state = await readSession(s.sessionId)
+    if (!alive) return
+    if (state.status === 'DONE') {
+      ended.value = true
+      note.value = '오늘 이야기 즐거웠어. 다음에 또 만나!'
+    } else if (state.turn && state.turn.turnNo > s.turn.turnNo) moveTo(state.turn)
+    else if (state.status === 'CALL') {
+      ended.value = true
+      note.value = '마을에서 다시 만나자!'
+    } else if (c.closingChoice) {
+      error.value = reason
+      retry.value = () => answer(c)
+    } else {
+      chosen.value = undefined
+      note.value = '다시 한번 골라 볼까?'
+      time = performance.now()
+    }
+  } catch (e) {
+    if (!alive) return
+    error.value = message(e)
+    retry.value = () => resume(c, reason)
+  }
+}
+async function resume(c: Choice, reason: string) {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  retry.value = undefined
+  await recover(c, reason)
+  busy.value = false
+}
 async function answer(c: Choice) {
   if (busy.value || ended.value) return
   chosen.value = c.index
@@ -64,20 +108,22 @@ async function answer(c: Choice) {
     }
     reacted.value = true
     note.value = a.npcReaction
+    hint.value = a.correctChoiceIndex
     if (a.result === 'CORRECT' && a.nextTurn) {
       await new Promise<void>((resolve) => {
         transition = window.setTimeout(resolve, a.transitionDelayMs ?? s.timings.dialogueTransitionDelayMs)
       })
       if (!alive) return
-      chosen.value = undefined
-      reacted.value = false
-      s.turn = a.nextTurn
-      note.value = ''
+      moveTo(a.nextTurn)
     }
     time = performance.now()
   } catch (e) {
-    error.value = message(e)
-    retry.value = c
+    if (!alive) return
+    if (unsure(e)) await recover(c, message(e))
+    else {
+      error.value = message(e)
+      retry.value = () => answer(c)
+    }
   } finally {
     clearTimeout(timer)
     busy.value = false
@@ -109,7 +155,7 @@ async function answer(c: Choice) {
       <button v-if="ended" class="primary" @click="router.replace('/village')">마을로 돌아가기</button>
       <template v-else>
         <p v-if="error" role="alert" class="error">
-          {{ error }} <button v-if="retry" @click="answer(retry)">다시 시도</button>
+          {{ error }} <button v-if="retry" @click="retry()">다시 시도</button>
         </p>
         <p v-if="s.turn.turnNo === 4" class="hint">영상편지를 보내거나 여기서 마쳐도 좋아요.</p>
         <button
@@ -119,12 +165,13 @@ async function answer(c: Choice) {
           :class="{
             picked: chosen === c.index && (reacted || busy),
             letter: c.closingChoice === 'VIDEO_LETTER',
+            hint: hint === c.index,
           }"
           :disabled="busy"
           @click="answer(c)"
         >
-          <span>{{ c.emoji || i + 1 }}</span
-          ><strong>{{ c.text }}</strong
+          <span>{{ c.emoji || i + 1 }}</span><strong
+            >{{ c.text }}<small v-if="hint === c.index">이 말은 어때?</small></strong
           ><span aria-hidden="true">›</span>
         </button>
       </template>
@@ -238,7 +285,22 @@ async function answer(c: Choice) {
   box-shadow: 0 3px 0 #9fbf7d;
   opacity: 1;
 }
-.hint {
+.listitem.hint {
+  background: #fff3c4;
+  border-color: #e3a72f;
+  box-shadow: 0 0 0 4px #f6cf6a88;
+  animation: nudge 1.2s ease-in-out 3;
+}
+.listitem small {
+  font-weight: 600;
+  color: #7a5200;
+}
+@keyframes nudge {
+  50% {
+    transform: scale(1.025);
+  }
+}
+p.hint {
   font-size: 15px;
 }
 .conversation > .primary {

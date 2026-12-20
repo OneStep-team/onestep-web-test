@@ -26,9 +26,13 @@ const messages: Record<number, string> = {
   500: '서버 오류가 발생했어요.',
   503: '잠시 후 다시 시도해 주세요.',
 }
-export function message(e: unknown) {
+export function fieldErrors(e: unknown): Record<string, string> {
+  if (!(e instanceof ApiError) || !Array.isArray(e.result)) return {}
+  return Object.fromEntries(e.result.map((x) => [x.field, x.reason]))
+}
+export function message(e: unknown, withFields = true) {
   return e instanceof ApiError
-    ? [e.message, ...(Array.isArray(e.result) ? e.result.map((x) => x.reason) : [])].join(' ')
+    ? [e.message, ...(withFields && Array.isArray(e.result) ? e.result.map((x) => x.reason) : [])].join(' ')
     : '잠시 후 다시 시도해 주세요.'
 }
 export async function api<T = void>(
@@ -36,6 +40,7 @@ export async function api<T = void>(
   method = 'GET',
   data?: unknown,
   scope: Scope = 'member',
+  timeout = 20000,
 ): Promise<T> {
   const auth = useAuth()
   const token = scope === 'public' ? '' : auth[scope]
@@ -46,6 +51,7 @@ export async function api<T = void>(
       url,
       method,
       data,
+      timeout,
       headers: token ? { Authorization: 'Bearer ' + token } : {},
     })
     if (!body.isSuccess) throw new ApiError(body.message, body.code, body.result)
@@ -65,7 +71,7 @@ export async function api<T = void>(
         (e.code === 'ECONNABORTED'
           ? '응답이 늦어지고 있어요. 다시 시도해 주세요.'
           : '서버 연결을 확인해 주세요.'),
-      body?.code,
+      body?.code || (e.response ? '' : 'NETWORK'),
       body?.result,
       status,
     )

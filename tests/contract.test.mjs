@@ -1,7 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { letterForm, levelFor } from '../src/letter.mjs'
-test('timing presets follow Spring', () => assert.deepEqual([15000, 12000, 10000].map(levelFor), [1, 2, 3]))
+import { letterForm } from '../src/letter.mjs'
 test('WebM audio plus JSON metadata only', async () => {
   const form = letterForm(
     { detectedEmotion: 'SAD', frames: [1], video: true, eyeContactRatio: 30 },

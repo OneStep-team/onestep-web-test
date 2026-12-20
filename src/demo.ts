@@ -58,7 +58,8 @@ export function respond(url: string, method: string, data: unknown) {
   }
   if (url === '/game/places')
     return places.map((p) => ({ ...p, topics: topics.filter((t) => t.placeId === p.placeId) }))
-  if (url === '/game/weather') return { weatherType: 'SUNNY', temperature: 22 }
+  if (url === '/game/weather')
+    return { weatherType: 'SUNNY', temperature: 22, regionName: null, isDefault: false }
   if (url === '/game/sessions') {
     place = body.placeId
     const t = topics.find((t) => t.topicId === body.topicId)!
@@ -67,6 +68,7 @@ export function respond(url: string, method: string, data: unknown) {
       turn: turn(1),
       topicEmotion: t.npcEmotion,
       topicTitle: t.title,
+      commLevel: 2,
       timings: { noResponseThresholdMs: 12000 },
     }
   }
@@ -87,7 +89,13 @@ export function respond(url: string, method: string, data: unknown) {
     }
   if (url.endsWith('/finish')) return { status: 'DONE' }
   if (url.endsWith('/video-letters'))
-    return { finished: true, isSuccess: true, npcReaction: '다음에 또 놀자!', feedbackAudios: [] }
+    return {
+      finished: true,
+      isSuccess: true,
+      playEndingAnimation: true,
+      npcReaction: '다음에 또 놀자!',
+      feedbackAudios: [],
+    }
   if (url === '/reports/weekly') return { total: 5, days: [1, 0, 2, 0, 1, 1, 0] }
   const report = {
     reportId: 1,

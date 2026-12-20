@@ -329,6 +329,9 @@ export function useVideoLetterAi() {
     stopByUser: stopAndBuildPayload,
     stopAndBuildPayload,
     playFeedbackAudioSequence,
+    setNpcSpeaking: (value) => {
+      isNpcSpeaking = value;
+    },
     playFeedbackAudio: (base64, mimeType, vol) =>
       playFeedbackAudioSequence([{ audioBase64: base64, mimeType }], vol),
     getLatestFrameMetrics: () => latestFrameMetrics,

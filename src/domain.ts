@@ -1,3 +1,4 @@
+import type { Region } from './regions'
 export const emotions = {
   HAPPY: '😊 기쁨',
   SAD: '😢 슬픔',
@@ -27,11 +28,6 @@ export const levels = [
   '짧은 문장을 말해요 · “같이 놀자.”',
   '이유도 말해요 · “재미있어서 같이 놀고 싶어.”',
 ]
-export const regions = [
-  { name: '서울 종로구', lat: 37.573, lon: 126.979 },
-  { name: '부산 해운대구', lat: 35.163, lon: 129.164 },
-  { name: '제주시', lat: 33.499, lon: 126.531 },
-]
 export const statusNames = { GENERATING: '생성 중', DONE: '완료', FAILED: '생성 실패' }
 export interface Profile {
   guardian: { name: string }
@@ -53,7 +49,8 @@ export interface Place {
 export interface Weather {
   weatherType: keyof typeof weatherNames
   temperature: number | null
-  regionName: string
+  regionName: string | null
+  isDefault: boolean
 }
 export interface Choice {
   index: number
@@ -70,10 +67,19 @@ export interface Session {
   sessionId: number
   topicEmotion: Emotion
   topicTitle: string
+  commLevel: number
   turn: Turn
   timings: { noResponseThresholdMs: number; dialogueTransitionDelayMs: number }
 }
+export interface SessionState {
+  sessionId: number
+  status: 'CHAT' | 'READY' | 'CALL' | 'DONE'
+  turn: Turn | null
+  videoLetterAttemptCount: number
+  videoLetterFinished: boolean
+}
 export interface AudioClip {
+  cue?: string | null
   audioBase64: string
   mimeType: string
   text: string
@@ -90,6 +96,8 @@ export interface Closing {
 export interface Answer {
   result: 'BLOCKED' | 'CORRECT' | 'RETRY' | 'UNKNOWN'
   npcReaction: string
+  highlightCorrectChoice?: boolean
+  correctChoiceIndex?: number
   nextTurn?: Turn
   transitionDelayMs: number
   stabilizingMessage: string
@@ -104,6 +112,7 @@ export interface Feedback {
   expressionCoachingText: string
   feedbackAudios: AudioClip[]
   showModelAnswer: boolean
+  playEndingAnimation: boolean
   modelAnswerExpressionGuide: string
   modelAnswerSpeech: string
 }
@@ -111,7 +120,7 @@ export interface Member {
   email: string
   name: string
   phone: string
-  region: (typeof regions)[number] | null
+  region: Region | null
   createdAt: string
   child: { nickname: string; childId: number; birthDate: string; commLevel: number; interests: string }
 }

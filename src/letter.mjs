@@ -1,6 +1,3 @@
-export function levelFor(ms) {
-  return ms === 15000 ? 1 : ms === 10000 ? 3 : 2
-}
 const fields =
   'detectedEmotion confidence peakConfidence targetMatchRatio eyeContactRatio isExpressionOk expressionCue exceptionType speechStartLatencyMs speechDurationMs targetMatchedDurationMs facePresenceRatio lowVolumeDetected emotionScores'.split(
     ' ',
