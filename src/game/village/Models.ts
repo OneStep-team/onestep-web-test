@@ -156,11 +156,18 @@ export function batch(root: T.Group, name: Model, slots: Slot[]) {
 }
 
 // A single camera-facing glow pass for all lamps, depth-tested against the village.
+// 캔버스가 투명(alpha: true)이고 하늘은 CSS 배경이라, 알파까지 더하면 하늘 앞에서 검은 원판이 생긴다.
+// 그래서 빛은 색에만 더하고 캔버스 알파는 그대로 둔다.
 function lanternGlow(slots: Slot[]) {
   const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    blending: T.AdditiveBlending,
+    blending: T.CustomBlending,
+    blendEquation: T.AddEquation,
+    blendSrc: T.OneFactor,
+    blendDst: T.OneFactor,
+    blendSrcAlpha: T.ZeroFactor,
+    blendDstAlpha: T.OneFactor,
     vertexShader: `
       varying vec2 offset;
       void main(){
@@ -176,7 +183,8 @@ function lanternGlow(slots: Slot[]) {
         float r=dot(offset,offset);
         vec3 light=vec3(1.,.63,.13)*.24*exp(-6.*r)
                   +vec3(1.,.92,.59)*.8*exp(-60.*r);
-        gl_FragColor=vec4(light,1.-smoothstep(.5,1.,r));
+        // 알파를 색에 미리 곱해 둔다 (블렌딩이 알파를 곱하지 않으므로)
+        gl_FragColor=vec4(light*(1.-smoothstep(.5,1.,r)),1.);
       }`,
   })
   const glow = new T.InstancedMesh(new T.PlaneGeometry(), material, slots.length)
