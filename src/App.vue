@@ -1,37 +1,10 @@
-<script setup lang="ts">
-import { nextTick, onErrorCaptured } from 'vue'
-import { useUi } from './stores/ui'
-import { useAuth } from './stores/auth'
-import { router } from './router'
-document.getElementById('app')?.setAttribute('tabindex', '-1')
-const ui = useUi(),
-  auth = useAuth()
-router.afterEach(async (to, from, failure) => {
-  if (failure || to.path === from.path) return
-  const titles: Record<string, string> = {
-    '/login': '로그인',
-    '/signup': '회원가입',
-    '/profiles': '프로필 선택',
-    '/village': '마을',
-    '/chat': '친구와 대화',
-    '/letter': '영상편지',
-    '/guardian': '연습 기록',
-    '/guardian/topics': '연습 주제',
-    '/guardian/account': '내 정보',
-  }
-  document.title =
-    (titles[to.path] || (to.path.startsWith('/guardian/reports/') ? '연습 리포트' : '페이지 안내')) +
-    ' · 한걸음'
-  await nextTick()
-  if (!document.querySelector('dialog[open]')) document.getElementById('app')?.focus({ preventScroll: true })
-})
-onErrorCaptured(() => {
-  void router.replace('/error')
-  return false
-})
-</script>
+<!--
+  주소의 경로가 바뀌면 화면을 새로 만든다.
+  같은 화면에서 번호만 바뀔 때(예: /session/3/call → /session/4/call) 이전 세션의 상태가 남지 않게 한다.
+  보호자 화면은 틀(왼쪽 메뉴)을 그대로 두고, 틀 안의 화면만 바꾼다 (GuardianLayout 이 같은 일을 한다).
+-->
 <template>
-  <RouterView />
-  <div class="toast" role="status" v-if="ui.toast">{{ ui.toast }}</div>
-  <small v-if="auth.demo" class="demo">체험 모드</small>
+  <RouterView v-slot="{ Component, route }">
+    <component :is="Component" :key="route.meta.requiresGuardian ? 'guardian' : route.path" />
+  </RouterView>
 </template>
